@@ -40,6 +40,36 @@ export default function HomePage() {
         fetchTasks();
     }, [])
 
+    async function handleDeleteTaskClick(id: string, image_url: string) {
+        if (confirm("คุณต้องการลบงานนี้หรือไม่?")) {
+            if (image_url != "") {
+                const image_name = image_url.split("/").pop() as string;
+
+                const { data, error } = await supabase.storage
+                    .from("task_bk")
+                    .remove([image_name]);
+
+                if (error) {
+                    alert('พบข้อผิดพลาด')
+                    console.log(error.message);
+                    return;
+                }
+            }
+            const { data, error } = await supabase
+                .from("task_tb")
+                .delete()
+                .eq("id", id);
+
+            if (error) {
+                alert('พบข้อผิดพลาด')
+                console.log(error.message);
+                return;
+            }
+
+            setTasks(tasks.filter((task) => task.id !== id));
+        }
+    }
+
     return (
         <div className="flex flex-col w-3/4 mx-auto">
             <div className="flex flex-col items-center mt-20 ">
@@ -85,7 +115,9 @@ export default function HomePage() {
                                 <td className="border border-black p-2">{task.is_completed ? <span className="text-green-500 "> เสร็จสิ้น</span> : <span className="text-red-500">ไม่เสร็จสิ้น</span>}</td>
                                 <td className="border border-black p-2">{new Date(task.created_at).toLocaleString()}</td>
                                 <td className="border border-black p-2">{new Date(task.update_at).toLocaleString()}</td>
-                                <td className="border border-black p-2"><Link href="#">แก้ไข</Link><button>ลบ</button></td>
+                                <td className="border border-black p-2">
+                                    <Link href={`/edittask/${task.id}`} className="mr-2 text-green-500">แก้ไข</Link>
+                                    <button onClick={() => handleDeleteTaskClick(task.id, task.image_url)} className="text-red-500 cursor-pointer">ลบ</button></td>
                             </tr>
                         ))}
                     </tbody>

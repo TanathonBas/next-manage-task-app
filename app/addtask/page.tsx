@@ -5,8 +5,11 @@ import Logo from "./../../assets/logo.png";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { supabase } from "../../lib/supabaseClient";
+import { useRouter } from "next/navigation";
 
 export default function Page() {
+    const router = useRouter();
+
     const [title, setTitle] = useState<string>("");
     const [detail, setDetail] = useState<string>("");
     const [is_completed, setIs_Completed] = useState<boolean>(false);
@@ -25,8 +28,52 @@ export default function Page() {
 
     async function handleUploadAndSave(e: React.FormEvent<HTMLFormElement>) {
         e.preventDefault();
-        alert('อัปโหลดเรียบร้อยแล้ว');
+        let image_url = "";
+        if (image_file) {
+            const new_image_file_name = `${Date.now()}_${image_file.name}`;
+
+            const { data, error } = await supabase.storage
+                .from("task_bk")
+                .upload(new_image_file_name, image_file);
+
+            if (error) {
+                alert('พบปัญหาในการอัพโหลดรูปภาพ ลองอีกครั้ง');
+                console.log(error.message);
+                return;
+            } else {
+                const { data } = await supabase.storage
+                    .from("task_bk")
+                    .getPublicUrl(new_image_file_name);
+
+                image_url = data.publicUrl;
+            }
+        }
+
+        const { data, error } = await supabase
+            .from("task_tb")
+            .insert({
+                title: title,
+                detail: detail,
+                is_completed: is_completed,
+                image_url: image_url,
+            });
+
+        if (error) {
+            alert('พบปัญหาในการบันทึกงาน ลองอีกครั้ง');
+            console.log(error.message);
+            return;
+        } else {
+            alert("บันทึกงานสําเร็จ");
+            setTitle("");
+            setDetail("");
+            setIs_Completed(false);
+            setImageFile(null);
+            setPreviewFile(null);
+            image_url = "";
+            router.push("/alltask");
+        }
     }
+
 
 
     return (
@@ -49,12 +96,12 @@ export default function Page() {
                 <form onSubmit={handleUploadAndSave}>
                     <div className="flex flex-col mt-5">
                         <label className="text-lg font-bold">งานที่ทำ</label>
-                        <input type="text" className="border border-gray-400 rounded-lg p-2" />
+                        <input type="text" value={title} onChange={(e) => setTitle(e.target.value)} className="border border-gray-400 rounded-lg p-2" />
                     </div>
 
                     <div className="flex flex-col mt-5">
                         <label className="text-lg font-bold">รายละเอียดงาน</label>
-                        <textarea className="border border-gray-400 rounded-lg p-2"></textarea>
+                        <textarea value={detail} onChange={(e) => setDetail(e.target.value)} className="border border-gray-400 rounded-lg p-2"></textarea>
                     </div>
 
                     <div className="flex flex-col mt-5">
@@ -70,7 +117,9 @@ export default function Page() {
 
                     <div className="flex flex-col mt-5">
                         <label className="text-lg font-bold">สถานะงาน</label>
-                        <select className="border border-gray-300 rounded-lg p-2">
+                        <select className="border border-gray-300 rounded-lg p-2"
+                            value={is_completed ? "1" : "0"}
+                            onChange={(e) => setIs_Completed(e.target.value === "1")}>
                             <option value="0">ยังไม่เสร็จ</option>
                             <option value="1">เสร็จสิ้น</option>
                         </select>
